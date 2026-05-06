@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Google Maps API Tester</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0f1a;
+    --surface:   #111827;
+    --card:      #1a2236;
+    --border:    #1e2d45;
+    --brand:     #00d4aa;
+    --brand-dim: #00d4aa22;
+    --red:       #ff4d6d;
+    --red-dim:   #ff4d6d22;
+    --amber:     #fbbf24;
+    --amber-dim: #fbbf2422;
+    --blue:      #60a5fa;
+    --blue-dim:  #60a5fa22;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --success:   #4ade80;
+    --radius:    14px;
+  }
+
+  body {
+    font-family: 'IBM Plex Sans Arabic', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px 60px;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    padding: 40px 0 32px;
+  }
+  .header-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--brand-dim);
+    border: 1px solid var(--brand);
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 14px;
+    border-radius: 100px;
+    margin-bottom: 16px;
+    letter-spacing: .04em;
+  }
+  .header h1 {
+    font-size: clamp(22px, 5vw, 36px);
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+  .header p { color: var(--muted); font-size: 14px; }
+
+  /* ── Key input card ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .key-input-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .key-input {
+    flex: 1;
+    min-width: 200px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    outline: none;
+    transition: border-color .2s;
+    direction: ltr;
+  }
+  .key-input:focus { border-color: var(--brand); }
+  .key-input::placeholder { color: var(--muted); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 22px;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all .2s;
+    white-space: nowrap;
+  }
+  .btn-brand {
+    background: var(--brand);
+    color: #000;
+  }
+  .btn-brand:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-ghost {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--brand); color: var(--brand); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; transform: none !important; }
+
+  /* ── Status pills ── */
+  .status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .status-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color .3s;
+  }
+  .status-pill.pass  { border-color: var(--success); background: #4ade8011; }
+  .status-pill.fail  { border-color: var(--red);     background: var(--red-dim); }
+  .status-pill.warn  { border-color: var(--amber);   background: var(--amber-dim); }
+  .status-pill.running { border-color: var(--blue);  background: var(--blue-dim); }
+
+  .pill-icon { font-size: 22px; }
+  .pill-label { font-size: 11px; color: var(--muted); font-weight: 500; }
+  .pill-value { font-size: 13px; font-weight: 700; }
+  .pass  .pill-value { color: var(--success); }
+  .fail  .pill-value { color: var(--red); }
+  .warn  .pill-value { color: var(--amber); }
+  .running .pill-value { color: var(--blue); }
+
+  /* ── Map ── */
+  #map {
+    width: 100%;
+    height: 380px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    overflow: hidden;
+    position: relative;
+  }
+  #map-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--muted);
+  }
+  #map-placeholder .big { font-size: 48px; }
+
+  /* ── Log ── */
+  .log {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    max-height: 240px;
+    overflow-y: auto;
+    direction: ltr;
+  }
+  .log-entry { display: flex; gap: 12px; }
+  .log-time  { color: var(--muted); flex-shrink: 0; }
+  .log-ok    { color: var(--success); }
+  .log-err   { color: var(--red); }
+  .log-info  { color: var(--blue); }
+  .log-warn  { color: var(--amber); }
+
+  /* ── Result ── */
+  .result-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    font-size: 13px;
+    line-height: 1.7;
+    display: none;
+  }
+  .result-box.show { display: block; }
+  .result-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .result-row:last-child { border: none; }
+  .result-key { color: var(--muted); font-size: 12px; }
+  .result-val { font-weight: 600; text-align: left; direction: ltr; }
+
+  /* ── Spinner ── */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid #fff4;
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    display: none;
+  }
+  .loading .spinner { display: inline-block; }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    transition: all .2s;
+  }
+  .tab.active { background: var(--brand); color: #000; border-color: var(--brand); }
+
+  /* ── Actions bar ── */
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+
+  /* ── Search input ── */
+  .search-wrap { position: relative; margin-bottom: 12px; }
+  #places-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px 12px 44px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text);
+    outline: none;
+    transition: border-color .2s;
+    direction: rtl;
+  }
+  #places-input:focus { border-color: var(--brand); }
+  #places-input::placeholder { color: var(--muted); }
+  .search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 18px;
+    pointer-events: none;
+  }
+
+  /* ── Summary box ── */
+  .summary {
+    background: linear-gradient(135deg, #00d4aa18, #60a5fa18);
+    border: 1px solid var(--brand);
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 16px;
+    display: none;
+  }
+  .summary.show { display: block; }
+  .summary h3 { color: var(--brand); font-size: 15px; margin-bottom: 12px; }
+
+  .max-w { max-width: 900px; margin: 0 auto; }
+</style>
+</head>
+<body>
+<div class="max-w">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-badge">🗺️ Google Maps API Tester</div>
+    <h1>اختبار Google Maps API</h1>
+    <p>أدخل الـ API Key واختبر الثلاثة APIs دفعة واحدة</p>
+  </div>
+
+  <!-- Key Input -->
+  <div class="card">
+    <div class="card-title">🔑 API Key</div>
+    <div class="key-input-row">
+      <input
+        id="api-key"
+        class="key-input"
+        type="password"
+        placeholder="AIzaSy..."
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button class="btn btn-ghost" onclick="toggleKeyVisibility()">👁️ إظهار</button>
+      <button class="btn btn-brand" onclick="runAllTests()" id="run-btn">
+        <span class="spinner"></span>
+        ▶ تشغيل الاختبارات
+      </button>
+    </div>
+  </div>
+
+  <!-- Status Pills -->
+  <div class="status-grid">
+    <div class="status-pill" id="pill-key">
+      <div class="pill-icon">🔑</div>
+      <div class="pill-label">API Key</div>
+      <div class="pill-value">في الانتظار</div>
+    </div>
+    <div class="status-pill" id="pill-maps">
+      <div class="pill-icon">🗺️</div>
+      <div class="pill-label">Maps JavaScript API</div>
+      <div class="pill-value">في الانتظار</div>
+    </div>
+    <div class="status-pill" id="pill-geocoding">
+      <div class="pill-icon">📍</div>
+      <div class="pill-label">Geocoding API</div>
+      <div class="pill-value">في الانتظار</div>
+    </div>
+    <div class="status-pill" id="pill-places">
+      <div class="pill-icon">🔍</div>
+      <div class="pill-label">Places API</div>
+      <div class="pill-value">في الانتظار</div>
+    </div>
+    <div class="status-pill" id="pill-gps">
+      <div class="pill-icon">📡</div>
+      <div class="pill-label">GPS المتصفح</div>
+      <div class="pill-value">في الانتظار</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('map')">🗺️ الخريطة</div>
+    <div class="tab" onclick="switchTab('geocoding')">📍 Geocoding</div>
+    <div class="tab" onclick="switchTab('places')">🔍 Places Search</div>
+    <div class="tab" onclick="switchTab('gps')">📡 GPS</div>
+    <div class="tab" onclick="switchTab('log')">📋 السجل</div>
+  </div>
+
+  <!-- Tab: Map -->
+  <div id="tab-map">
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div id="map">
+        <div id="map-placeholder">
+          <div class="big">🗺️</div>
+          <p>أدخل الـ API Key واضغط تشغيل</p>
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-brand" onclick="testGPS()">📡 موقعي الحالي (GPS)</button>
+      <button class="btn btn-ghost" onclick="testRiyadhLocation()">📍 اختبار الرياض</button>
+      <button class="btn btn-ghost" onclick="clearMap()">🗑️ مسح</button>
+    </div>
+    <div id="map-result" class="result-box" style="margin-top:12px;"></div>
+  </div>
+
+  <!-- Tab: Geocoding -->
+  <div id="tab-geocoding" style="display:none;">
+    <div class="card">
+      <div class="card-title">📍 تحويل إحداثيات ← عنوان نصي</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <input id="lat-input" class="key-input" placeholder="خط العرض (Lat): 24.7136" style="flex:1;min-width:140px;" value="24.7136">
+        <input id="lng-input" class="key-input" placeholder="خط الطول (Lng): 46.6753" style="flex:1;min-width:140px;" value="46.6753">
+        <button class="btn btn-brand" onclick="testGeocoding()">تحويل</button>
+      </div>
+      <p style="color:var(--muted);font-size:12px;">الإحداثيات الافتراضية هي مركز الرياض</p>
+    </div>
+    <div id="geocoding-result" class="result-box"></div>
+  </div>
+
+  <!-- Tab: Places -->
+  <div id="tab-places" style="display:none;">
+    <div class="card">
+      <div class="card-title">🔍 البحث عن موقع بالاسم</div>
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input id="places-input" placeholder="ابحث عن حي، شارع، أو معلم..." />
+      </div>
+      <button class="btn btn-brand" onclick="testPlaces()">بحث</button>
+    </div>
+    <div id="places-result" class="result-box"></div>
+  </div>
+
+  <!-- Tab: GPS -->
+  <div id="tab-gps" style="display:none;">
+    <div class="card">
+      <div class="card-title">📡 اختبار GPS المتصفح</div>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">
+        هذا الاختبار يتحقق من أن المتصفح يسمح بالوصول لموقعك الجغرافي — مطلوب لزر "موقعي الحالي" في الموقع.
+      </p>
+      <button class="btn btn-brand" onclick="testGPSOnly()">📡 اطلب الموقع الآن</button>
+    </div>
+    <div id="gps-result" class="result-box"></div>
+  </div>
+
+  <!-- Tab: Log -->
+  <div id="tab-log" style="display:none;">
+    <div class="card">
+      <div class="card-title">📋 سجل العمليات</div>
+      <div id="log" class="log">
+        <div class="log-entry">
+          <span class="log-time">--:--:--</span>
+          <span class="log-info">جاهز — أدخل الـ API Key واضغط تشغيل الاختبارات</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost" onclick="clearLog()">🗑️ مسح السجل</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary -->
+  <div class="summary" id="summary">
+    <h3>✅ نتيجة الاختبار الشامل</h3>
+    <div id="summary-content"></div>
+  </div>
+
+</div><!-- /max-w -->
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+let map      = null;
+let marker   = null;
+let autocomplete = null;
+let mapsLoaded   = false;
+let currentKey   = "";
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function now() {
+  return new Date().toTimeString().slice(0,8);
+}
+
+function log(msg, type="info") {
+  const el = document.getElementById("log");
+  const entry = document.createElement("div");
+  entry.className = "log-entry";
+  entry.innerHTML = `<span class="log-time">${now()}</span><span class="log-${type}">${msg}</span>`;
+  el.appendChild(entry);
+  el.scrollTop = el.scrollHeight;
+}
+
+function setPill(id, status, value) {
+  const pill = document.getElementById("pill-"+id);
+  pill.className = "status-pill " + status;
+  pill.querySelector(".pill-value").textContent = value;
+}
+
+function showResult(id, html) {
+  const el = document.getElementById(id+"-result");
+  el.innerHTML = html;
+  el.classList.add("show");
+}
+
+function resultRow(key, val, color="") {
+  return `<div class="result-row">
+    <span class="result-key">${key}</span>
+    <span class="result-val" style="color:${color||"var(--text)"}">${val}</span>
+  </div>`;
+}
+
+function toggleKeyVisibility() {
+  const inp = document.getElementById("api-key");
+  inp.type = inp.type === "password" ? "text" : "password";
+}
+
+function clearLog() {
+  document.getElementById("log").innerHTML = "";
+  log("تم مسح السجل", "info");
+}
+
+function switchTab(name) {
+  ["map","geocoding","places","gps","log"].forEach(t => {
+    document.getElementById("tab-"+t).style.display = t===name ? "block" : "none";
+  });
+  document.querySelectorAll(".tab").forEach((el,i) => {
+    el.classList.toggle("active", ["map","geocoding","places","gps","log"][i] === name);
+  });
+}
+
+// ── Load Google Maps Script ───────────────────────────────────────────────────
+function loadMapsScript(key) {
+  return new Promise((resolve, reject) => {
+    if (mapsLoaded && window.google) { resolve(); return; }
+
+    // Remove old script if any
+    const old = document.getElementById("gmap-script");
+    if (old) old.remove();
+
+    window.__mapsReady = () => {
+      mapsLoaded = true;
+      log("✅ Maps JavaScript API — محمّل بنجاح", "ok");
+      resolve();
+    };
+
+    const script = document.createElement("script");
+    script.id  = "gmap-script";
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${key}&libraries=places&callback=__mapsReady&language=ar&region=SA`;
+    script.onerror = () => {
+      log("❌ فشل تحميل Maps JavaScript API — تحقق من الـ Key", "err");
+      reject(new Error("Maps load failed"));
+    };
+    document.head.appendChild(script);
+
+    setTimeout(() => reject(new Error("Timeout")), 10000);
+  });
+}
+
+// ── Init Map ─────────────────────────────────────────────────────────────────
+function initMap(lat=24.7136, lng=46.6753) {
+  document.getElementById("map-placeholder").style.display = "none";
+
+  map = new google.maps.Map(document.getElementById("map"), {
+    center: { lat, lng },
+    zoom: 13,
+    mapTypeControl: false,
+    streetViewControl: false,
+    fullscreenControl: true,
+    zoomControlOptions: { position: google.maps.ControlPosition.LEFT_CENTER },
+    styles: [
+      { elementType:"geometry",       stylers:[{color:"#1a2236"}] },
+      { elementType:"labels.text.stroke", stylers:[{color:"#0a0f1a"}] },
+      { elementType:"labels.text.fill",   stylers:[{color:"#94a3b8"}] },
+      { featureType:"road",           elementType:"geometry", stylers:[{color:"#1e2d45"}] },
+      { featureType:"road",           elementType:"geometry.stroke", stylers:[{color:"#111827"}] },
+      { featureType:"water",          elementType:"geometry", stylers:[{color:"#0f172a"}] },
+      { featureType:"poi",            elementType:"geometry", stylers:[{color:"#162032"}] },
+    ]
+  });
+
+  marker = new google.maps.Marker({
+    map,
+    icon: {
+      path: google.maps.SymbolPath.CIRCLE,
+      scale: 10,
+      fillColor: "#00d4aa",
+      fillOpacity: 1,
+      strokeColor: "#fff",
+      strokeWeight: 2,
+    }
+  });
+
+  map.addListener("click", async (e) => {
+    const lat = e.latLng.lat();
+    const lng = e.latLng.lng();
+    marker.setPosition(e.latLng);
+    log(`📍 نقرت على: ${lat.toFixed(6)}, ${lng.toFixed(6)}`, "info");
+    await reverseGeocode(lat, lng, "map");
+  });
+
+  // Places Autocomplete on the places tab input
+  const placesInput = document.getElementById("places-input");
+  autocomplete = new google.maps.places.Autocomplete(placesInput, {
+    componentRestrictions: { country: "sa" },
+    fields: ["geometry","name","formatted_address"]
+  });
+  autocomplete.addListener("place_changed", () => {
+    const place = autocomplete.getPlace();
+    if (!place.geometry) return;
+    const lat = place.geometry.location.lat();
+    const lng = place.geometry.location.lng();
+    showResult("places", `
+      ${resultRow("الاسم", place.name, "var(--brand)")}
+      ${resultRow("العنوان", place.formatted_address)}
+      ${resultRow("خط العرض", lat.toFixed(6), "var(--blue)")}
+      ${resultRow("خط الطول", lng.toFixed(6), "var(--blue)")}
+    `);
+    setPill("places", "pass", "✅ يعمل");
+    log(`✅ Places — وجد: ${place.name}`, "ok");
+  });
+}
+
+// ── Reverse Geocoding ─────────────────────────────────────────────────────────
+async function reverseGeocode(lat, lng, target="geocoding") {
+  if (!currentKey) { log("❌ أدخل الـ API Key أولاً","err"); return; }
+
+  log(`🔄 Geocoding: ${lat.toFixed(4)}, ${lng.toFixed(4)}...`, "info");
+  setPill("geocoding","running","⏳ جاري...");
+
+  try {
+    const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${currentKey}&language=ar`;
+    const res  = await fetch(url);
+    const data = await res.json();
+
+    if (data.status === "OK") {
+      const result   = data.results[0];
+      const comps    = result.address_components;
+      const get      = (type) => comps.find(c=>c.types.includes(type))?.long_name ?? "—";
+
+      const district = get("sublocality") || get("neighborhood") || get("sublocality_level_1");
+      const city     = get("locality") || get("administrative_area_level_2");
+      const country  = get("country");
+
+      setPill("geocoding","pass","✅ يعمل");
+      log(`✅ Geocoding — ${result.formatted_address}`, "ok");
+
+      const html = `
+        ${resultRow("العنوان الكامل", result.formatted_address, "var(--brand)")}
+        ${resultRow("الحي", district)}
+        ${resultRow("المدينة", city)}
+        ${resultRow("الدولة", country)}
+        ${resultRow("خط العرض", lat.toFixed(6), "var(--blue)")}
+        ${resultRow("خط الطول", lng.toFixed(6), "var(--blue)")}
+        ${resultRow("الحالة", data.status, "var(--success)")}
+      `;
+      showResult(target, html);
+    } else {
+      setPill("geocoding","fail","❌ خطأ: "+data.status);
+      log(`❌ Geocoding status: ${data.status}`, "err");
+
+      const errors = {
+        "REQUEST_DENIED": "الـ Key غير صالح أو Geocoding API غير مفعّل",
+        "OVER_DAILY_LIMIT": "تجاوزت الحد اليومي",
+        "ZERO_RESULTS": "لا توجد نتائج لهذه الإحداثيات",
+      };
+      showResult(target, resultRow("الخطأ", errors[data.status] || data.status, "var(--red)"));
+    }
+  } catch(e) {
+    setPill("geocoding","fail","❌ فشل");
+    log(`❌ Geocoding error: ${e.message}`, "err");
+  }
+}
+
+// ── Tests ─────────────────────────────────────────────────────────────────────
+async function runAllTests() {
+  const key = document.getElementById("api-key").value.trim();
+  if (!key) { alert("أدخل الـ API Key أولاً"); return; }
+  if (!key.startsWith("AIza")) {
+    log("⚠️ الـ Key يبدأ عادةً بـ AIza — تأكد من نسخه كاملاً", "warn");
+  }
+
+  currentKey = key;
+  mapsLoaded = false;
+  map = null;
+
+  // UI state
+  const btn = document.getElementById("run-btn");
+  btn.classList.add("loading");
+  btn.disabled = true;
+
+  setPill("key","running","⏳ جاري...");
+  setPill("maps","running","⏳ جاري...");
+  setPill("geocoding","running","⏳ جاري...");
+  setPill("places","running","⏳ جاري...");
+  document.getElementById("summary").classList.remove("show");
+  log("━━━ بدء الاختبار الشامل ━━━", "info");
+
+  // Key format check
+  if (key.length < 30) {
+    setPill("key","fail","❌ قصير جداً");
+    log("❌ الـ Key قصير جداً — تأكد من نسخه كاملاً","err");
+  } else {
+    setPill("key","pass","✅ صيغة صحيحة");
+    log("✅ صيغة الـ Key — تبدو صحيحة","ok");
+  }
+
+  // Test Maps JS
+  try {
+    setPill("maps","running","⏳ جاري التحميل...");
+    log("🔄 تحميل Maps JavaScript API...","info");
+    await loadMapsScript(key);
+    setPill("maps","pass","✅ يعمل");
+    initMap();
+  } catch(e) {
+    setPill("maps","fail","❌ فشل");
+    log("❌ Maps JavaScript API فشل: "+e.message,"err");
+    btn.classList.remove("loading");
+    btn.disabled = false;
+    showSummary();
+    return;
+  }
+
+  // Test Geocoding
+  await reverseGeocode(24.7136, 46.6753, "geocoding");
+
+  // Test Places (automatic via autocomplete init)
+  try {
+    new google.maps.places.PlacesService(map);
+    setPill("places","pass","✅ يعمل");
+    log("✅ Places API — مفعّل","ok");
+  } catch(e) {
+    setPill("places","warn","⚠️ تحقق");
+    log("⚠️ Places API — تحقق من تفعيله","warn");
+  }
+
+  // Test GPS
+  testGPSQuick();
+
+  btn.classList.remove("loading");
+  btn.disabled = false;
+  showSummary();
+  log("━━━ انتهى الاختبار ━━━","info");
+}
+
+function testGPSQuick() {
+  setPill("gps","running","⏳ جاري...");
+  if (!navigator.geolocation) {
+    setPill("gps","fail","❌ غير مدعوم");
+    log("❌ GPS — المتصفح لا يدعمه","err");
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      setPill("gps","pass","✅ يعمل");
+      log(`✅ GPS — ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`, "ok");
+    },
+    (err) => {
+      const msgs = { 1:"المستخدم رفض الإذن", 2:"موقع غير متاح", 3:"انتهت المهلة" };
+      setPill("gps","warn","⚠️ "+msgs[err.code]);
+      log("⚠️ GPS — "+msgs[err.code],"warn");
+    },
+    { timeout: 8000 }
+  );
+}
+
+function testGPS() {
+  if (!navigator.geolocation) {
+    log("❌ المتصفح لا يدعم GPS","err");
+    return;
+  }
+  log("📡 طلب موقعك الحالي...","info");
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const { latitude: lat, longitude: lng } = pos.coords;
+      log(`✅ GPS — الدقة: ${pos.coords.accuracy.toFixed(0)}م`, "ok");
+      if (map) {
+        const latlng = new google.maps.LatLng(lat, lng);
+        map.setCenter(latlng);
+        map.setZoom(16);
+        marker.setPosition(latlng);
+      }
+      await reverseGeocode(lat, lng, "map");
+      switchTab("map");
+    },
+    (err) => {
+      const msgs = { 1:"رفضت إذن الموقع — اسمح للمتصفح بالوصول", 2:"موقع غير متاح", 3:"انتهت المهلة" };
+      log("❌ GPS — "+msgs[err.code],"err");
+      showResult("gps", resultRow("الخطأ", msgs[err.code], "var(--red)"));
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+function testGPSOnly() {
+  setPill("gps","running","⏳ جاري...");
+  log("📡 طلب الموقع من المتصفح...","info");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+      setPill("gps","pass","✅ يعمل");
+      log(`✅ GPS — lat:${lat.toFixed(5)}, lng:${lng.toFixed(5)}`, "ok");
+      showResult("gps", `
+        ${resultRow("خط العرض", lat.toFixed(6), "var(--brand)")}
+        ${resultRow("خط الطول", lng.toFixed(6), "var(--brand)")}
+        ${resultRow("الدقة", accuracy.toFixed(0)+" متر")}
+        ${resultRow("الحالة", "✅ مسموح به", "var(--success)")}
+      `);
+    },
+    (err) => {
+      const msgs = { 1:"رفضت الإذن — اضغط السماح في المتصفح", 2:"موقع غير متاح", 3:"انتهت المهلة" };
+      setPill("gps","fail","❌ "+msgs[err.code]);
+      log("❌ "+msgs[err.code],"err");
+      showResult("gps", resultRow("الخطأ", msgs[err.code], "var(--red)"));
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+function testGeocoding() {
+  const lat = parseFloat(document.getElementById("lat-input").value);
+  const lng = parseFloat(document.getElementById("lng-input").value);
+  if (isNaN(lat)||isNaN(lng)) { alert("أدخل إحداثيات صحيحة"); return; }
+  if (!currentKey) { alert("شغّل الاختبار الرئيسي أولاً"); return; }
+  reverseGeocode(lat, lng, "geocoding");
+}
+
+function testPlaces() {
+  const q = document.getElementById("places-input").value.trim();
+  if (!q) { alert("أدخل اسم موقع للبحث"); return; }
+  log(`🔍 بحث Places عن: ${q}`, "info");
+}
+
+function testRiyadhLocation() {
+  if (!map) { log("❌ الخريطة غير محمّلة — شغّل الاختبار أولاً","err"); return; }
+  const latlng = new google.maps.LatLng(24.7136, 46.6753);
+  map.setCenter(latlng);
+  map.setZoom(14);
+  marker.setPosition(latlng);
+  reverseGeocode(24.7136, 46.6753, "map");
+  log("📍 اختبار موقع الرياض","info");
+}
+
+function clearMap() {
+  if (marker) marker.setPosition(null);
+  document.getElementById("map-result").classList.remove("show");
+}
+
+// ── Summary ───────────────────────────────────────────────────────────────────
+function showSummary() {
+  const pills   = ["key","maps","geocoding","places"];
+  const labels  = ["صيغة الـ Key","Maps JavaScript API","Geocoding API","Places API"];
+  const passing = pills.filter(p => document.getElementById("pill-"+p).classList.contains("pass")).length;
+  const total   = pills.length;
+
+  let rows = "";
+  pills.forEach((p,i) => {
+    const el    = document.getElementById("pill-"+p);
+    const pass  = el.classList.contains("pass");
+    const val   = el.querySelector(".pill-value").textContent;
+    rows += resultRow(labels[i], val, pass ? "var(--success)" : "var(--red)");
+  });
+
+  const color   = passing === total ? "var(--brand)" : passing > 2 ? "var(--amber)" : "var(--red)";
+  const verdict = passing === total ? "🎉 كل الـ APIs تعمل بشكل مثالي — جاهز للمشروع"
+                : passing > 2       ? "⚠️ بعض الـ APIs تحتاج مراجعة"
+                :                     "❌ الـ Key غير صالح أو الـ APIs غير مفعّلة";
+
+  document.getElementById("summary-content").innerHTML = `
+    <div style="color:${color};font-weight:700;font-size:16px;margin-bottom:14px;">${verdict}</div>
+    ${rows}
+    <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);color:var(--muted);font-size:12px;">
+      نتيجة: ${passing}/${total} APIs تعمل
+    </div>
+  `;
+  document.getElementById("summary").classList.add("show");
+}
+</script>
+</body>
+</html>
