@@ -2,6 +2,8 @@
 
 A comprehensive, single-page web tool to test and verify your Google Maps API keys. This tool checks multiple Google Maps services simultaneously to ensure your configuration is correct and the necessary APIs are enabled.
 
+![Preview](assets/preview.png)
+
 ## 🚀 Features
 
 - **Multi-API Testing**: Validates three major APIs in one go:
